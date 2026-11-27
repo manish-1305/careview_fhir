@@ -1,0 +1,155 @@
+@import "tailwindcss";
+
+/* Design tokens: calm clinical palette, light + dark. */
+:root {
+  --bg: #f5f7f9;
+  --surface: #ffffff;
+  --surface-2: #f0f3f6;
+  --border: #e1e6ec;
+  --border-strong: #c9d1db;
+  --text: #121821;
+  --muted: #5a6574;
+  --subtle: #8a94a3;
+  --accent: #0b6e70;
+  --accent-hover: #095a5c;
+  --accent-soft: #e3f2f1;
+  --accent-text: #0a5f61;
+  --on-accent: #ffffff;
+  --danger: #b42318;
+  --danger-soft: #fdf0ef;
+  --danger-border: #f4c7c3;
+  --success: #067647;
+  --success-soft: #ecfdf3;
+  --focus: #2b8a8c;
+  --shadow: 0 1px 2px rgb(16 24 40 / 0.05), 0 1px 3px rgb(16 24 40 / 0.06);
+  --shadow-lg: 0 20px 40px -12px rgb(16 24 40 / 0.25);
+  /* Charts: validated with the dataviz palette checks against --surface (light + dark). */
+  --series-1: #00929a;
+  --series-2: #eb6834;
+  --band: rgb(0 146 154 / 0.08);
+  --grid: #e8ebef;
+  /* Status (fixed, never themed); always paired with an icon + word. */
+  --status-warning: #fab219;
+  --status-serious: #ec835a;
+  --status-critical: #d03b3b;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0d1117;
+    --surface: #151b23;
+    --surface-2: #1b232d;
+    --border: #2a3441;
+    --border-strong: #3a4656;
+    --text: #e6ebf1;
+    --muted: #9aa6b5;
+    --subtle: #6f7b8b;
+    --accent: #3bb0ad;
+    --accent-hover: #55c2bf;
+    --accent-soft: #12302f;
+    --accent-text: #6fd0cc;
+    --on-accent: #06201f;
+    --danger: #f2817a;
+    --danger-soft: #2b1513;
+    --danger-border: #5c2622;
+    --success: #4ccb8c;
+    --success-soft: #10261b;
+    --focus: #55c2bf;
+    --shadow: 0 1px 2px rgb(0 0 0 / 0.4);
+    --shadow-lg: 0 20px 40px -12px rgb(0 0 0 / 0.6);
+    --series-1: #1aa3a0;
+    --series-2: #d95926;
+    --band: rgb(26 163 160 / 0.1);
+    --grid: #232c37;
+    color-scheme: dark;
+  }
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-subtle: var(--subtle);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-text: var(--accent-text);
+  --color-on-accent: var(--on-accent);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-danger-border: var(--danger-border);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-focus: var(--focus);
+  --color-series-1: var(--series-1);
+  --color-series-2: var(--series-2);
+  --color-band: var(--band);
+  --color-grid: var(--grid);
+  --color-status-warning: var(--status-warning);
+  --color-status-serious: var(--status-serious);
+  --color-status-critical: var(--status-critical);
+  --shadow-card: var(--shadow);
+  --shadow-dialog: var(--shadow-lg);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+dialog::backdrop {
+  background: rgb(10 15 22 / 0.45);
+  backdrop-filter: blur(2px);
+}
+
+@keyframes shimmer {
+  0% { background-position: -400px 0; }
+  100% { background-position: 400px 0; }
+}
+.skeleton {
+  background: linear-gradient(90deg, var(--surface-2) 0%, var(--border) 50%, var(--surface-2) 100%);
+  background-size: 800px 100%;
+  animation: shimmer 1.4s linear infinite;
+  border-radius: 6px;
+}
+
+@keyframes progress {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(250%); }
+}
+.progress-bar { animation: progress 1.1s ease-in-out infinite; }
+
+@keyframes flash {
+  0% { background-color: var(--accent-soft); }
+  100% { background-color: transparent; }
+}
+.row-flash { animation: flash 2.5s ease-out; }
+
+.tabular { font-variant-numeric: tabular-nums; }
+
+/* Recharts: keep focus rings off the SVG wrapper (points carry their own focus). */
+.recharts-wrapper:focus, .recharts-surface:focus { outline: none; }
+
+@media print {
+  header, footer, nav, .no-print { display: none !important; }
+  body { background: #fff; }
+  main { max-width: none; padding: 0; }
+  section { break-inside: avoid; box-shadow: none !important; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton, .progress-bar, .row-flash { animation: none; }
+}

@@ -1,1 +1,127 @@
-# careview_fhir
+# CareView: a practitioner workspace on FHIR R4
+
+A practitioner-facing web app for a general clinic. It gives a clinician one place to see a patient's demographics, vital-sign trends, conditions and medications, all read live from a FHIR R4 server.
+Built for the [Medblocks FHIR App Challenge](https://medblocks.com/training/courses/fhir-app-challenge).
+
+- **Week 1:** list, search, create and edit patients.
+- **Week 2:** patient details page at `/patient/[id]`.
+
+## How it works
+
+```
+Browser ──fetch──▶ /api/fhir/<path>?<params>   (Next.js route handler: the FHIR proxy)
+                        │  adds Authorization: Bearer <token>
+                        │  caches read-only clinical searches (see below)
+                        ▼
+                   FHIR_BASE_URL/<path>?<params>   (HAPI FHIR R4 server)
+```
+
+- **Backend FHIR proxy** ([src/app/api/fhir/[[...path]]/route.ts](src/app/api/fhir/[[...path]]/route.ts)) forwards every method and search parameter unchanged and adds the bearer token on the server. The token never reaches the browser.
+  - Returns the server's status and body as-is, so FHIR `OperationOutcome` errors reach the UI.
+  - Rewrites the server's absolute paging links (`Bundle.link`) and `Location` headers to `/api/fhir/...`.
+  - Rejects path traversal and times out after 110 s with a 504.
+  - Logs method, path and status only. Query strings can contain patient names, so they are not logged.
+- **No local or mock data.** Every list, read and write goes to the FHIR server through the proxy.
+
+## Week 1: patient management
+
+| Feature | FHIR interaction |
+|---|---|
+| List patients: name, gender, date of birth (with age), MRN; 20 per page; click a row to open it | `GET Patient?_count=20&_sort=-_lastUpdated&_total=accurate`, then the Bundle's `next`/`previous` links |
+| Search by name (partial, case-insensitive, debounced, kept in the URL as `?q=`) | `GET Patient?name=<term>` |
+| Create patient | `POST Patient` |
+| Edit patient | `GET Patient/{id}` (latest version), then `PUT Patient/{id}` with `If-Match` |
+
+- **Validation** (zod, shown inline on each field):
+  - Names are required: letters (accents allowed), spaces, hyphens, apostrophes and periods, up to 50 characters.
+  - Gender must be one of `male | female | other | unknown`.
+  - Date of birth must be a real `YYYY-MM-DD` date, not in the future, and not before 1900.
+- **Edits are non-destructive.** Only the official name, gender and birth date change. Identifiers, contact details, address and other names are kept. A generated narrative is dropped because it would still show the old values. `If-Match` turns a concurrent edit into a clear message instead of a silent overwrite.
+
+## Week 2: patient details (`/patient/[id]`)
+
+| Section | FHIR request | Shown as |
+|---|---|---|
+| Demographics | `GET Patient/[id]` | Name, gender, date of birth with age, MRN; summary chips (active problems, current medications, last vitals, out-of-range vitals at the last visit) |
+| Vital signs | `GET Observation?subject=Patient/[id]&code=<brief's codes>,85354-9,8480-6,8462-4` | Latest-value tiles; one time-series line chart per vital, with BP as two lines (systolic + diastolic); **Charts ⇄ Table** toggle |
+| Conditions | `GET Condition?patient=[id]` | Table: condition name + onset date (+ type and status), Active / All |
+| Medications | `GET MedicationRequest?patient=[id]&_include=MedicationRequest:medication` | Table: medication name + status (+ frequency, reason, order history), Current / All |
+| Clinical timeline | (the same data) | Problems and medications as bars on one time axis, with vital-sign visits as ticks |
+
+### Problems with this server's data, and how the app handles them
+
+- **The brief's vitals query returns no blood pressure.** Its code list uses `55284-4`, but every BP reading on this server is a `85354-9` panel, with systolic `8480-6` and diastolic `8462-4` as components. The literal query gives an empty BP chart for every patient. The app sends all of the brief's codes, adds `85354-9`, and reads the two values from `component[]`. Stand-alone systolic/diastolic observations are also supported.
+- **Codes are matched on any coding, not just the first.** SpO2 is coded `[2708-6, 59408-5]`, so the brief's code is the second one. Temperature is `[8310-5, 8331-1]`.
+- **14% of medication requests use `medicationReference`.** The query adds `_include=MedicationRequest:medication` so those show a drug name instead of an ID.
+- **Medications are mostly repeat orders.** Simvastatin, for example, is ordered yearly, 9 times. Orders are grouped into one row per drug, with an expandable order history.
+- **About 60% of conditions are SNOMED findings or situations,** such as employment or "Medication review due". The semantic tag is removed from the name and shown as a type, which you can filter on.
+
+### Vitals in detail
+
+- **Charts:**
+  - All charts share one time axis, so a visit lines up vertically across them.
+  - Hovering a date shows that visit's values in every chart at once (synchronised tooltips).
+  - The typical adult range is shaded behind each line. BP shows reference lines at 120 and 80.
+  - Range presets (1Y / 3Y / 5Y / All) are anchored to the latest reading.
+- **Table:** a clinical flowsheet with one row per visit and one column per vital, newest first. It doubles as the charts' accessible alternative.
+- **Flags:**
+  - Readings outside typical adult ranges are flagged: ACC/AHA 2017 categories for BP; standard ranges for HR, RR, temperature, SpO2 and BMI.
+  - A flag always has an icon and a word, never colour alone.
+  - Flags apply only to readings taken at 18 or older. For a child, ranges and flags are switched off and the page says so.
+- **Units:** a metric ⇄ US toggle (°C/°F, kg/lb, cm/ft-in), remembered per browser.
+- **Colours:** the chart palette was checked for colour-blind safety, chroma and contrast in light and dark mode.
+
+### Speed: designing around a slow server
+
+The challenge server takes 15–60 s for each clinical search, and it processes requests roughly one at a time, so running them in parallel doesn't help. A full patient page is about 60–90 s of server time. So:
+
+1. **Demographics show in about 0.2 s.** Each section loads on its own, with a skeleton and an elapsed-seconds notice, and appears as soon as its data arrives.
+2. **Server-side cache** (`'use cache: remote'`, [src/lib/fhir/cached-search.ts](src/lib/fhir/cached-search.ts)):
+   - Applies to read-only clinical searches (Observation, Condition, MedicationRequest). Patient is never cached.
+   - After the first view, a patient's page loads in milliseconds for everyone.
+   - Entries refresh in the background after 15 min and are dropped after 12 h. Errors are not kept.
+   - Each section shows how old its data is.
+3. **Browser cache** (TanStack Query): going back to a patient within the session is instant.
+4. **Prefetch:** resting the pointer on a list row for 0.5 s starts that patient's queries. This is capped at 3 patients per list visit, because every request queues on the server.
+
+Other touches: print stylesheet (Print button), sticky section nav with live counts, view and range kept in the URL (`?view=table&range=5y`), dark mode, responsive down to 390 px.
+
+## Run locally
+
+Requires Node 20.9+ (developed on Node 22).
+
+```bash
+npm install
+cp .env.example .env.local   # then fill in FHIR_BASE_URL and FHIR_TOKEN
+npm run dev                  # http://localhost:3000
+```
+
+The proxy also accepts the variable names `FHIR_URL` / `Bearer_Token`.
+
+## Tests
+
+```bash
+npm test                 # 59 unit tests: validation, mapping, proxy helpers, vitals/conditions/medications parsing, flags, units, chart scales
+npx playwright test      # end to end against the real server (slow on a cold cache)
+```
+
+What the end-to-end suite covers:
+- Week 1: list; validation; create → search → edit → details; error + retry; phone width.
+- Week 2: row click → `/patient/[id]`; 8 charts with a two-line BP chart; table toggle; units; conditions and medications; timeline; mocked error and empty states.
+
+It creates one clearly named test patient and deletes it afterwards. Set `E2E_BASE_URL` to test a running build. On Windows, run tooling from a `C:\...` path (capital drive letter), because a lowercase `c:\` makes Vitest load itself twice.
+
+## Project layout
+
+```
+src/app/api/fhir/[[...path]]/route.ts   FHIR proxy (+ cache routing)
+src/app/page.tsx                        patient list
+src/app/patient/[id]/page.tsx           patient details
+src/components/patients/                list, form, form dialog
+src/components/patient-details/         header, vitals (tiles, charts, flowsheet), conditions, medications, timeline
+src/components/ui/                      button, field, dialog, toast, alert, segmented control
+src/lib/fhir/                           proxy helpers, upstream fetch, server cache, browser client, search paging
+src/lib/clinical/                       vitals/conditions/medications parsing, flags, units, chart scale, queries
+src/lib/patient/                        validation schema, FHIR ⇄ form mapping, display formatting
+e2e/                                    Playwright tests
+```
