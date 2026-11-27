@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import Link from "next/link";
 import { Activity } from "lucide-react";
+import { AboutButton } from "@/components/about-dialog";
+import { AUTHOR, REPO_URL } from "@/lib/site";
 import { Providers } from "@/components/providers";
 import "./globals.css";
 
@@ -27,11 +29,23 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
                 CareView
               </Link>
               <span className="hidden text-sm text-subtle sm:inline">Practitioner workspace</span>
+              <AboutButton />
             </div>
           </header>
           <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 sm:py-8">{children}</main>
-          <footer className="border-t border-border py-4 text-center text-xs text-subtle">
-            Live data from a FHIR R4 server via the app&apos;s backend proxy.
+          <footer className="border-t border-border">
+            <div className="mx-auto flex max-w-6xl flex-col gap-1.5 px-4 py-5 text-xs text-subtle sm:flex-row sm:items-center sm:justify-between sm:px-6">
+              <p>
+                Built by <span className="font-medium text-muted">{AUTHOR}</span> for the Medblocks FHIR App
+                Challenge
+              </p>
+              <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span>Live data from a FHIR R4 server · synthetic patients</span>
+                <a href={REPO_URL} target="_blank" rel="noreferrer" className="text-muted underline-offset-2 hover:text-text hover:underline">
+                  Source on GitHub
+                </a>
+              </p>
+            </div>
           </footer>
         </Providers>
       </body>
