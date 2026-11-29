@@ -25,12 +25,22 @@ export function AboutButton() {
         open={open}
         onClose={() => setOpen(false)}
         title="About CareView"
-        description="A practitioner workspace built on FHIR R4."
+        description="Pre-visit patient review for family doctors, built on FHIR R4."
       >
         <div className="flex flex-col gap-4 text-sm leading-relaxed">
           <p>
-            CareView gives a clinician one place to find a patient and see their record: demographics, vital-sign
-            trends, conditions, medications and a clinical timeline. Patients can also be created and edited.
+            <span className="font-medium">Who it&apos;s for:</span> a family doctor about to see a patient with
+            long-term conditions, with a few minutes to catch up on their record.
+          </p>
+          <p>
+            <span className="font-medium">The problem:</span> what is out of range, what has changed since the last
+            check-up and what the patient takes are usually spread across separate screens.
+          </p>
+          <p>
+            <span className="font-medium">What CareView does:</span> every patient opens with a{" "}
+            <span className="font-medium">Before this visit</span> summary of exactly that, linked to the full vital
+            signs, lab results, conditions, medications and timeline below. Patients can be found by name, gender and
+            age, created and edited.
           </p>
 
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 border-t border-border pt-4 text-sm">

@@ -12,7 +12,7 @@ const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"]
 
 export const metadata: Metadata = {
   title: "CareView · Patients",
-  description: "Practitioner workspace for patient records on a FHIR R4 server.",
+  description: "Pre-visit patient review for family doctors: what needs attention and what changed since the last check-up, read live from a FHIR R4 server.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -28,7 +28,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
                 </span>
                 CareView
               </Link>
-              <span className="hidden text-sm text-subtle sm:inline">Practitioner workspace</span>
+              <span className="hidden text-sm text-subtle sm:inline">Pre-visit patient review</span>
               <AboutButton />
             </div>
           </header>

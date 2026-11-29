@@ -14,6 +14,7 @@ import { LabsSection } from "./labs-section";
 import { MedicationsSection } from "./medications-section";
 import { PatientHeader } from "./patient-header";
 import { TimelineSection } from "./timeline-section";
+import { VisitBriefCard } from "./visit-brief-card";
 import { VitalsSection } from "./vitals-section";
 
 /**
@@ -53,8 +54,16 @@ export function PatientDetails({ params }: { params: Promise<{ id: string }> }) 
         conditions={conditions}
         medications={medications}
         vitals={vitals}
-        labs={labs}
         onEdit={() => setFormTarget({ mode: "edit", id, name: displayName(record) })}
+      />
+
+      <VisitBriefCard
+        birthDate={record.birthDate}
+        gender={record.gender}
+        vitals={vitals}
+        labs={labs}
+        conditions={conditions}
+        medications={medications}
       />
 
       <SectionNav

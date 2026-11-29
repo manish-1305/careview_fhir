@@ -66,6 +66,28 @@ test("opens from the list and shows demographics, vitals, conditions, medication
   await expect(page.locator("#timeline")).toContainText("Hyperlipidemia");
 });
 
+test("summarises what needs attention before the visit", async ({ page }) => {
+  await page.goto(`/patient/${ID}`);
+  const brief = page.getByRole("region", { name: "Before this visit" });
+  await expect(brief).toContainText("Last check-up 10 Sep 2025", SLOW);
+  await expect(brief).toContainText("since the check-up before, 4 Sep 2024");
+
+  const attention = brief.locator("div", { has: page.getByRole("heading", { name: /Needs attention/ }) }).last();
+  await expect(attention.getByRole("link", { name: /Creatinine.*Very high/ })).toBeVisible(SLOW);
+  await expect(attention.getByRole("link", { name: /Triglycerides.*High.*New/ })).toBeVisible();
+  await expect(attention).not.toContainText("SARS-CoV-2"); // detected in 2020, not recent
+
+  await expect(brief).toContainText("Viral sinusitis");
+  await expect(brief).toContainText("New May 2025, resolved Jun 2025");
+  await expect(brief).toContainText("Ordered May 2025, now completed");
+  await expect(brief).toContainText("Hyperlipidemia");
+  await expect(brief).toContainText("Simvastatin 10 MG Oral Tablet");
+
+  // Every line links to its evidence below.
+  await attention.getByRole("link", { name: /Creatinine/ }).click();
+  await expect(page).toHaveURL(/#labs$/);
+});
+
 test("shows lab results by panel, with trends, ranges and flags", async ({ page }) => {
   await page.goto(`/patient/${ID}`);
   const labs = page.locator("#labs");
@@ -80,7 +102,6 @@ test("shows lab results by panel, with trends, ranges and flags", async ({ page 
   await expect(creatinine).toContainText("Very high");
   await expect(creatinine).toContainText("0.59–1.04");
   await expect(labs.locator("svg[role=img]").first()).toBeVisible();
-  await expect(page.getByRole("region", { name: "Demographics" })).toContainText(/\d+ lab results? outside typical range/);
 
   // Full history for a test
   await labs.getByRole("button", { name: /Show 12 results for LDL cholesterol/ }).click();
@@ -121,6 +142,7 @@ test("shows section errors with retry, and empty states", async ({ page }) => {
   await expect(vitals.getByText("Could not load vital signs")).toBeVisible();
   await expect(vitals.getByText("took too long to respond")).toBeVisible();
   await expect(page.locator("#labs").getByText("Could not load lab results")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Before this visit" })).toContainText("this summary may be incomplete");
   await expect(page.locator("#conditions")).toContainText("No conditions are recorded for this patient");
   await expect(page.locator("#medications")).toContainText("No medications are recorded for this patient");
 
