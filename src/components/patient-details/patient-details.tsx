@@ -2,14 +2,15 @@
 
 import { use, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { GanttChart, HeartPulse, Loader2, Pill, Stethoscope } from "lucide-react";
+import { FlaskConical, GanttChart, HeartPulse, Loader2, Pill, Stethoscope } from "lucide-react";
 import { ErrorAlert } from "@/components/ui/alert";
 import { useToast } from "@/components/ui/toast";
 import { PatientFormDialog, type FormTarget } from "@/components/patients/patient-form-dialog";
-import { conditionsQuery, medicationsQuery, patientKeys, patientQuery, vitalsQuery } from "@/lib/clinical/queries";
+import { conditionsQuery, labsQuery, medicationsQuery, patientKeys, patientQuery, vitalsQuery } from "@/lib/clinical/queries";
 import { errorMessage } from "@/lib/fhir/client";
 import { displayName } from "@/lib/patient/format";
 import { ConditionsSection } from "./conditions-section";
+import { LabsSection } from "./labs-section";
 import { MedicationsSection } from "./medications-section";
 import { PatientHeader } from "./patient-header";
 import { TimelineSection } from "./timeline-section";
@@ -18,7 +19,7 @@ import { VitalsSection } from "./vitals-section";
 /**
  * The patient page. Demographics come back in ~0.2 s; each clinical section
  * loads on its own (15-60 s each on the challenge server) and renders as soon as
- * its data arrives. All four requests start immediately, in parallel.
+ * its data arrives. All five requests start immediately, in parallel.
  */
 export function PatientDetails({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -30,6 +31,7 @@ export function PatientDetails({ params }: { params: Promise<{ id: string }> }) 
   const vitals = useQuery(vitalsQuery(id));
   const conditions = useQuery(conditionsQuery(id));
   const medications = useQuery(medicationsQuery(id));
+  const labs = useQuery(labsQuery(id));
 
   if (patient.isPending) return <PatientDetailsSkeleton />;
   if (patient.isError) {
@@ -51,12 +53,20 @@ export function PatientDetails({ params }: { params: Promise<{ id: string }> }) 
         conditions={conditions}
         medications={medications}
         vitals={vitals}
+        labs={labs}
         onEdit={() => setFormTarget({ mode: "edit", id, name: displayName(record) })}
       />
 
       <SectionNav
         items={[
           { href: "#vitals", label: "Vitals", icon: <HeartPulse className="size-3.5" />, loading: vitals.isPending },
+          {
+            href: "#labs",
+            label: "Labs",
+            icon: <FlaskConical className="size-3.5" />,
+            loading: labs.isPending,
+            count: labs.data?.tests.length,
+          },
           {
             href: "#conditions",
             label: "Conditions",
@@ -76,6 +86,8 @@ export function PatientDetails({ params }: { params: Promise<{ id: string }> }) 
       />
 
       <VitalsSection query={vitals} birthDate={record.birthDate} />
+
+      <LabsSection query={labs} patient={record} />
 
       <div className="grid items-start gap-5 xl:grid-cols-2">
         <ConditionsSection query={conditions} />

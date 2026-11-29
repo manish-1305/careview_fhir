@@ -3,6 +3,7 @@ import type { Condition, Medication, MedicationRequest, Observation } from "fhir
 import { getPatient } from "@/lib/fhir/patients";
 import { resourcesOf, searchAll } from "@/lib/fhir/search-all";
 import { conditionsSearchPath, parseConditions } from "./conditions";
+import { labsSearchPath, parseLabs } from "./labs";
 import { medicationsSearchPath, parseMedications } from "./medications";
 import { parseVitals, vitalsSearchPath } from "./vitals";
 
@@ -14,6 +15,7 @@ export const patientKeys = {
   vitals: (id: string) => ["patient", id, "vitals"] as const,
   conditions: (id: string) => ["patient", id, "conditions"] as const,
   medications: (id: string) => ["patient", id, "medications"] as const,
+  labs: (id: string) => ["patient", id, "labs"] as const,
 };
 
 export const patientQuery = (id: string) =>
@@ -59,10 +61,21 @@ export const medicationsQuery = (id: string) =>
     ...CLINICAL,
   });
 
+export const labsQuery = (id: string) =>
+  queryOptions({
+    queryKey: patientKeys.labs(id),
+    queryFn: async ({ signal }) => {
+      const { entries, fetchedAt } = await searchAll(labsSearchPath(id), signal);
+      return { tests: parseLabs(resourcesOf<Observation>(entries, "Observation")), fetchedAt };
+    },
+    ...CLINICAL,
+  });
+
 /** Starts loading a patient's page before the click lands (hover / focus on a list row). */
 export function prefetchPatientDetails(client: QueryClient, id: string) {
   void client.prefetchQuery(patientQuery(id));
   void client.prefetchQuery(medicationsQuery(id));
   void client.prefetchQuery(conditionsQuery(id));
   void client.prefetchQuery(vitalsQuery(id));
+  void client.prefetchQuery(labsQuery(id));
 }

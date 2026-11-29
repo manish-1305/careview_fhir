@@ -1,10 +1,11 @@
 # CareView: a practitioner workspace on FHIR R4
 
-A practitioner-facing web app for a general clinic. It gives a clinician one place to see a patient's demographics, vital-sign trends, conditions and medications, all read live from a FHIR R4 server.
+A practitioner-facing web app for a general clinic. It gives a clinician one place to see a patient's demographics, vital-sign trends, lab results, conditions and medications, all read live from a FHIR R4 server.
 Built for the [Medblocks FHIR App Challenge](https://medblocks.com/training/courses/fhir-app-challenge).
 
 - **Week 1:** list, search, create and edit patients.
 - **Week 2:** patient details page at `/patient/[id]`.
+- **Extras:** lab results with trends and flags; gender and age filters on the patient list.
 
 ## How it works
 
@@ -29,6 +30,7 @@ Browser ──fetch──▶ /api/fhir/<path>?<params>   (Next.js route handler:
 |---|---|
 | List patients: name, gender, date of birth (with age), MRN; 20 per page; click a row to open it | `GET Patient?_count=20&_sort=-_lastUpdated&_total=accurate&_elements=name,gender,birthDate,identifier`, then the Bundle's `next`/`previous` links |
 | Search by name (partial, case-insensitive, debounced, kept in the URL as `?q=`) | `GET Patient?name=<term>` |
+| Filter by gender and age band (kept in the URL as `?gender=` / `?age=`) | `gender=female`; age as `birthdate` prefixes, e.g. 40–64 → `birthdate=le1986-11-29&birthdate=gt1961-11-29` |
 | Create patient | `POST Patient` |
 | Edit patient | `GET Patient/{id}` (latest version), then `PUT Patient/{id}` with `If-Match` |
 
@@ -44,6 +46,7 @@ Browser ──fetch──▶ /api/fhir/<path>?<params>   (Next.js route handler:
 |---|---|---|
 | Demographics | `GET Patient/[id]` | Name, gender, date of birth with age, MRN; summary chips (active problems, current medications, last vitals, out-of-range vitals at the last visit) |
 | Vital signs | `GET Observation?subject=Patient/[id]&code=<brief's codes>,85354-9,8480-6,8462-4` | Latest-value tiles; one time-series line chart per vital, with BP as two lines (systolic + diastolic); **Charts ⇄ Table** toggle |
+| Lab results | `GET Observation?subject=Patient/[id]&category=laboratory` | One row per test, grouped by panel (lipids, diabetes, kidney, liver, blood count, urinalysis, infection tests): latest value, change since the previous result, trend sparkline, typical range, flag; expandable full history; **All ⇄ Out of range** filter |
 | Conditions | `GET Condition?patient=[id]` | Table: condition name + onset date (+ type and status), Active / All |
 | Medications | `GET MedicationRequest?patient=[id]&_include=MedicationRequest:medication` | Table: medication name + status (+ frequency, reason, order history), Current / All |
 | Clinical timeline | (the same data) | Problems and medications as bars on one time axis, with vital-sign visits as ticks |
@@ -54,6 +57,7 @@ Browser ──fetch──▶ /api/fhir/<path>?<params>   (Next.js route handler:
 - **Codes are matched on any coding, not just the first.** SpO2 is coded `[2708-6, 59408-5]`, so the brief's code is the second one. Temperature is `[8310-5, 8331-1]`.
 - **14% of medication requests use `medicationReference`.** The query adds `_include=MedicationRequest:medication` so those show a drug name instead of an ID.
 - **Medications are mostly repeat orders.** Simvastatin, for example, is ordered yearly, 9 times. Orders are grouped into one row per drug, with an expandable order history.
+- **Lab results carry no reference ranges or interpretation.** Flags come from a table of common adult reference ranges per LOINC code ([src/lib/clinical/labs.ts](src/lib/clinical/labs.ts)), sex-specific where it matters (blood count, creatinine). A result's own `referenceRange` or `interpretation` wins when a server sends one. Two tests are shown without a range rather than flagged wrongly: globulin is labelled g/L but its values are g/dL, and platelet distribution width values fit no published range. Qualitative results that read "Detected" or "Positive" are flagged at any age.
 - **About 60% of conditions are SNOMED findings or situations,** such as employment or "Medication review due". The semantic tag is removed from the name and shown as a type, which you can filter on.
 
 ### Vitals in detail
@@ -88,11 +92,11 @@ Other touches: print stylesheet (Print button), sticky section nav with live cou
 
 ## Efficient use of the FHIR API
 
-- **The server filters.** `name=` for search; `patient=` / `subject=` for one patient's records; `code=` for only the 8 vital signs instead of every observation.
+- **The server filters.** `name=`, `gender=` and `birthdate=` for the list; `patient=` / `subject=` for one patient's records; `code=` for only the 8 vital signs and `category=laboratory` for labs, instead of every observation.
 - **The server sorts and pages.** `_sort=-_lastUpdated` and `_count=20` for the list. Next/Previous follow the Bundle's own `next`/`previous` links, so only one page is ever downloaded. `_total=accurate` gives the "1–20 of N" count.
 - **Only the fields needed.** The list asks for `_elements=name,gender,birthDate,identifier`, which halves the response. Full records are read with `GET Patient/{id}` only when one is opened or edited.
 - **No N+1 requests.** `_include=MedicationRequest:medication` returns prescriptions and the drugs they reference in one Bundle.
-- **One request per clinical section.** Charts and the timeline need the whole history, so vitals, conditions and medications each use a single `_count=500` search (following `next` links if there is more), rather than many small pages.
+- **One request per clinical section.** Charts, trends and the timeline need the whole history, so vitals, labs, conditions and medications each use a single `_count=500` search (following `next` links if there is more), rather than many small pages.
 - **Measured (live site, cache bypassed, 28 Nov 2026):** every list, read and clinical search returned in 0.2–0.35 s. Repeat clinical views come from the server cache in milliseconds.
 
 ## Run locally
@@ -110,13 +114,13 @@ The proxy also accepts the variable names `FHIR_URL` / `Bearer_Token`.
 ## Tests
 
 ```bash
-npm test                 # 59 unit tests: validation, mapping, proxy helpers, vitals/conditions/medications parsing, flags, units, chart scales
+npm test                 # 68 unit tests: validation, mapping, proxy helpers, list filters, vitals/labs/conditions/medications parsing, flags, units, chart scales
 npx playwright test      # end to end against the real server (slow on a cold cache)
 ```
 
 What the end-to-end suite covers:
-- Week 1: list; validation; create → search → edit → details; error + retry; phone width.
-- Week 2: row click → `/patient/[id]`; 8 charts with a two-line BP chart; table toggle; units; conditions and medications; timeline; mocked error and empty states.
+- Week 1: list; gender and age filters; validation; create → search → edit → details; error + retry; phone width.
+- Week 2: row click → `/patient/[id]`; 8 charts with a two-line BP chart; table toggle; units; lab panels, flags and history; conditions and medications; timeline; mocked error and empty states.
 
 It creates one clearly named test patient and deletes it afterwards. Set `E2E_BASE_URL` to test a running build. On Windows, run tooling from a `C:\...` path (capital drive letter), because a lowercase `c:\` makes Vitest load itself twice.
 
@@ -127,10 +131,10 @@ src/app/api/fhir/[[...path]]/route.ts   FHIR proxy (+ cache routing)
 src/app/page.tsx                        patient list
 src/app/patient/[id]/page.tsx           patient details
 src/components/patients/                list, form, form dialog
-src/components/patient-details/         header, vitals (tiles, charts, flowsheet), conditions, medications, timeline
+src/components/patient-details/         header, vitals (tiles, charts, flowsheet), labs, conditions, medications, timeline
 src/components/ui/                      button, field, dialog, toast, alert, segmented control
 src/lib/fhir/                           proxy helpers, upstream fetch, server cache, browser client, search paging
-src/lib/clinical/                       vitals/conditions/medications parsing, flags, units, chart scale, queries
+src/lib/clinical/                       vitals/labs/conditions/medications parsing, flags, units, chart scale, queries
 src/lib/patient/                        validation schema, FHIR ⇄ form mapping, display formatting
 e2e/                                    Playwright tests
 ```

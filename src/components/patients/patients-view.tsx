@@ -11,7 +11,19 @@ import { Button } from "@/components/ui/button";
 import { ErrorAlert } from "@/components/ui/alert";
 import { useToast } from "@/components/ui/toast";
 import { errorMessage, isAbortError } from "@/lib/fhir/client";
-import { bundleLink, bundlePatients, PAGE_SIZE, patientSearchPath, searchPatients } from "@/lib/fhir/patients";
+import { Segmented } from "@/components/ui/segmented";
+import {
+  AGE_BANDS,
+  bundleLink,
+  bundlePatients,
+  GENDER_FILTERS,
+  PAGE_SIZE,
+  patientSearchPath,
+  searchPatients,
+  type AgeBand,
+  type GenderFilter,
+} from "@/lib/fhir/patients";
+import { useUrlState } from "@/lib/use-url-state";
 import {
   displayGender,
   displayName,
@@ -25,9 +37,12 @@ import { PatientFormDialog, type FormTarget } from "./patient-form-dialog";
 
 const SEARCH_DEBOUNCE_MS = 300;
 
+const GENDER_IDS = GENDER_FILTERS.map((g) => g.id);
+const AGE_IDS = AGE_BANDS.map((b) => b.id);
+
 interface PageState {
-  /** The search the page belongs to; a new search starts again at page 1. */
-  query: string;
+  /** The search + filters the page belongs to; a change starts again at page 1. */
+  key: string;
   /** Paging link from the previous Bundle, or null for page 1. */
   url: string | null;
   index: number;
@@ -47,7 +62,10 @@ export function PatientsView() {
 
   const [input, setInput] = useState(initialQuery);
   const [query, setQuery] = useState(initialQuery.trim());
-  const [page, setPage] = useState<PageState>({ query: initialQuery.trim(), url: null, index: 0 });
+  const [gender, setGender] = useUrlState<GenderFilter>("gender", GENDER_IDS, "all");
+  const [age, setAge] = useUrlState<AgeBand>("age", AGE_IDS, "any");
+  const searchKey = JSON.stringify([query, gender, age]);
+  const [page, setPage] = useState<PageState>({ key: searchKey, url: null, index: 0 });
   const [reloadKey, setReloadKey] = useState(0);
   const [result, setResult] = useState<LoadResult | null>(null);
   const [formTarget, setFormTarget] = useState<FormTarget | null>(null);
@@ -81,9 +99,9 @@ export function PatientsView() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const onCurrentQuery = page.query === query;
-  const pageIndex = onCurrentQuery ? page.index : 0;
-  const requestUrl = (onCurrentQuery ? page.url : null) ?? patientSearchPath(query);
+  const onCurrentSearch = page.key === searchKey;
+  const pageIndex = onCurrentSearch ? page.index : 0;
+  const requestUrl = (onCurrentSearch ? page.url : null) ?? patientSearchPath(query, { gender, age });
   const requestKey = `${requestUrl}#${reloadKey}`;
 
   // Fetch the page. Aborting on change means a slow older response can't overwrite a newer one.
@@ -109,7 +127,7 @@ export function PatientsView() {
   const goTo = (relation: "next" | "previous") => {
     const url = bundleLink(bundle, relation);
     if (!url) return;
-    setPage({ query, url, index: Math.max(0, pageIndex + (relation === "next" ? 1 : -1)) });
+    setPage({ key: searchKey, url, index: Math.max(0, pageIndex + (relation === "next" ? 1 : -1)) });
   };
 
   const clearSearch = () => {
@@ -118,6 +136,21 @@ export function PatientsView() {
     searchRef.current?.focus();
   };
 
+  const filtersOn = gender !== "all" || age !== "any";
+  const clearFilters = () => {
+    setGender("all");
+    setAge("any");
+  };
+  const clearAll = () => {
+    clearFilters();
+    clearSearch();
+  };
+  const matchParts = [
+    query && `“${query}”`,
+    gender !== "all" && GENDER_FILTERS.find((g) => g.id === gender)?.label,
+    age !== "any" && `age ${AGE_BANDS.find((b) => b.id === age)?.label}`,
+  ].filter(Boolean);
+
   const onSaved = (patient: Patient, mode: FormTarget["mode"]) => {
     setFormTarget(null);
     toast(`${displayName(patient)} ${mode === "create" ? "created" : "updated"}.`);
@@ -125,7 +158,7 @@ export function PatientsView() {
     setTimeout(() => setHighlightId(null), 3000);
     if (patient.id) void queryClient.invalidateQueries({ queryKey: patientKeys.patient(patient.id), exact: true });
     // A new patient appears at the top of page 1 (list is newest first).
-    if (mode === "create") setPage({ query, url: null, index: 0 });
+    if (mode === "create") setPage({ key: searchKey, url: null, index: 0 });
     reload();
   };
 
@@ -142,8 +175,8 @@ export function PatientsView() {
               ? "Patient list unavailable"
               : total === null
               ? "Loading patients from the FHIR server…"
-              : query
-                ? `${total} ${total === 1 ? "patient matches" : "patients match"} “${query}”`
+              : matchParts.length
+                ? `${total} ${total === 1 ? "patient matches" : "patients match"} ${matchParts.join(" · ")}`
                 : `${total} ${total === 1 ? "patient" : "patients"} on the FHIR server`}
           </p>
         </div>
@@ -194,6 +227,34 @@ export function PatientsView() {
         </div>
       </div>
 
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-5" role="group" aria-label="Filter patients">
+        <FilterGroup label="Gender">
+          <Segmented<GenderFilter>
+            label="Filter by gender"
+            value={gender}
+            onChange={setGender}
+            options={GENDER_FILTERS.map((g) => ({ value: g.id, label: g.label }))}
+          />
+        </FilterGroup>
+        <FilterGroup label="Age">
+          <Segmented<AgeBand>
+            label="Filter by age"
+            value={age}
+            onChange={setAge}
+            options={AGE_BANDS.map((b) => ({ value: b.id, label: b.label }))}
+          />
+        </FilterGroup>
+        {filtersOn && (
+          <button
+            type="button"
+            onClick={clearFilters}
+            className="w-fit rounded-md px-1 text-sm text-muted underline-offset-2 hover:text-text hover:underline"
+          >
+            Clear filters
+          </button>
+        )}
+      </div>
+
       {slow && (
         <p
           role="status"
@@ -209,7 +270,12 @@ export function PatientsView() {
       ) : !result || (loading && !bundle) ? (
         <TableSkeleton />
       ) : patients.length === 0 ? (
-        <EmptyState query={query} onClear={clearSearch} onCreate={() => setFormTarget({ mode: "create" })} />
+        <EmptyState
+          query={query}
+          filtered={filtersOn}
+          onClear={clearAll}
+          onCreate={() => setFormTarget({ mode: "create" })}
+        />
       ) : (
         <div
           className={`relative overflow-hidden rounded-xl border border-border bg-surface shadow-card transition-opacity ${loading ? "opacity-60" : ""}`}
@@ -443,20 +509,41 @@ function BirthDate({ value }: { value: string | undefined }) {
   );
 }
 
-function EmptyState({ query, onClear, onCreate }: { query: string; onClear: () => void; onCreate: () => void }) {
+function FilterGroup({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex items-center gap-2">
+      <span className="w-12 text-xs font-medium text-muted sm:w-auto">{label}</span>
+      {children}
+    </div>
+  );
+}
+
+function EmptyState({
+  query,
+  filtered,
+  onClear,
+  onCreate,
+}: {
+  query: string;
+  filtered: boolean;
+  onClear: () => void;
+  onCreate: () => void;
+}) {
   return (
     <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border-strong bg-surface px-6 py-14 text-center">
       <span className="grid size-12 place-items-center rounded-full bg-surface-2 text-muted">
         <UserRound className="size-6" aria-hidden />
       </span>
-      {query ? (
+      {query || filtered ? (
         <>
-          <p className="font-medium">No patients match “{query}”</p>
+          <p className="font-medium">{query ? `No patients match “${query}”` : "No patients match these filters"}</p>
           <p className="max-w-sm text-sm text-muted">
-            Name search matches the start of any given or family name. Try fewer letters or a different spelling.
+            {query
+              ? "Name search matches the start of any given or family name. Try fewer letters or a different spelling."
+              : "Try a different gender or age band."}
           </p>
           <Button variant="secondary" size="sm" onClick={onClear}>
-            Clear search
+            {query && filtered ? "Clear search and filters" : query ? "Clear search" : "Clear filters"}
           </Button>
         </>
       ) : (

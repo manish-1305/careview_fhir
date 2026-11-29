@@ -52,7 +52,7 @@ export function AboutButton() {
             <dt className="text-muted">Source</dt>
             <dd>
               <a href={REPO_URL} target="_blank" rel="noreferrer" className="text-accent underline-offset-2 hover:underline">
-                github.com/smanishs-source/careview_fhir
+                github.com/manish-1305/careview_fhir
               </a>
             </dd>
           </dl>

@@ -66,6 +66,33 @@ test("opens from the list and shows demographics, vitals, conditions, medication
   await expect(page.locator("#timeline")).toContainText("Hyperlipidemia");
 });
 
+test("shows lab results by panel, with trends, ranges and flags", async ({ page }) => {
+  await page.goto(`/patient/${ID}`);
+  const labs = page.locator("#labs");
+  const table = labs.getByRole("table");
+  await expect(table).toContainText("LDL cholesterol", SLOW);
+  for (const panel of ["Lipids", "Diabetes", "Kidney & electrolytes", "Blood count", "Infection tests"]) {
+    await expect(table.getByRole("rowheader", { name: new RegExp(`^${panel}`) })).toBeVisible();
+  }
+  // Creatinine 3.13 mg/dL is far above the female range (0.59-1.04).
+  const creatinine = table.getByRole("row", { name: /Creatinine/ });
+  await expect(creatinine).toContainText("3.13");
+  await expect(creatinine).toContainText("Very high");
+  await expect(creatinine).toContainText("0.59–1.04");
+  await expect(labs.locator("svg[role=img]").first()).toBeVisible();
+  await expect(page.getByRole("region", { name: "Demographics" })).toContainText(/\d+ lab results? outside typical range/);
+
+  // Full history for a test
+  await labs.getByRole("button", { name: /Show 12 results for LDL cholesterol/ }).click();
+  await expect(labs.getByRole("list", { name: /All results for LDL cholesterol/ }).getByRole("listitem")).toHaveCount(12);
+
+  // Out-of-range filter keeps only flagged tests
+  await labs.getByRole("radio", { name: /Out of range/ }).click();
+  await expect(table).toContainText("Creatinine");
+  await expect(table).not.toContainText("HDL cholesterol");
+  await expect(table).toContainText("SARS-CoV-2");
+});
+
 test("shows section errors with retry, and empty states", async ({ page }) => {
   let failVitals = true;
   // Regexes, not globs: the vitals URL contains "subject=Patient/<id>" and a glob `*` stops at "/".
@@ -93,10 +120,13 @@ test("shows section errors with retry, and empty states", async ({ page }) => {
   const vitals = page.locator("#vitals");
   await expect(vitals.getByText("Could not load vital signs")).toBeVisible();
   await expect(vitals.getByText("took too long to respond")).toBeVisible();
+  await expect(page.locator("#labs").getByText("Could not load lab results")).toBeVisible();
   await expect(page.locator("#conditions")).toContainText("No conditions are recorded for this patient");
   await expect(page.locator("#medications")).toContainText("No medications are recorded for this patient");
 
   failVitals = false;
   await vitals.getByRole("button", { name: "Try again" }).click();
   await expect(vitals).toContainText("No vital signs are recorded for this patient");
+  await page.locator("#labs").getByRole("button", { name: "Try again" }).click();
+  await expect(page.locator("#labs")).toContainText("No lab results are recorded for this patient");
 });

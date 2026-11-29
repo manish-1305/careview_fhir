@@ -2,6 +2,16 @@ import type { Condition, Medication, MedicationRequest, Observation } from "fhir
 import { describe, expect, it } from "vitest";
 import { parseConditions, splitSemanticTag } from "./conditions";
 import { describeDosage, parseMedications } from "./medications";
+import {
+  countFlaggedLabs,
+  displayUnit,
+  flagLab,
+  formatLabValue,
+  formatRange,
+  labsSearchPath,
+  parseLabs,
+  referenceRange,
+} from "./labs";
 import { niceScale } from "./scale";
 import { convert, feetAndInches, toMetric } from "./units";
 import {
@@ -251,5 +261,96 @@ describe("medications", () => {
     expect(describeDosage({ asNeededBoolean: true })).toBe("as needed");
     expect(describeDosage({ text: "Take with food" })).toBe("Take with food");
     expect(describeDosage(undefined)).toBeUndefined();
+  });
+});
+
+describe("lab results", () => {
+  const lab = (id: string, code: string, when: string, extra: Partial<Observation>): Observation => ({
+    resourceType: "Observation",
+    id,
+    status: "final",
+    category: [{ coding: [{ code: "laboratory" }] }],
+    code: { coding: [loinc(code, `LOINC ${code}`)] },
+    effectiveDateTime: when,
+    ...extra,
+  });
+  // Shapes copied from the challenge server's Synthea data.
+  const labs = parseLabs([
+    lab("ldl-old", "18262-6", "2016-09-17T10:00:00Z", qty(182.4, "mg/dL")),
+    lab("ldl-new", "18262-6", "2025-09-17T10:00:00Z", qty(118.6, "mg/dL")),
+    lab("a1c", "4548-4", "2025-09-17T10:00:00Z", qty(6.1, "%")),
+    lab("hb", "718-7", "2025-09-10T10:00:00Z", qty(12.4, "g/dL")),
+    lab("flu", "80382-5", "2020-12-31T10:00:00Z", {
+      valueCodeableConcept: { text: "Not detected (qualifier value)" },
+    }),
+    lab("covid", "94531-1", "2020-12-31T10:00:00Z", { valueCodeableConcept: { text: "Detected (qualifier value)" } }),
+    lab("culture", "630-4", "2024-04-08T10:00:00Z", { valueString: "Greater than 100,000 CFU/mL Escherichia coli" }),
+    lab("odd", "99999-9", "2024-04-08T10:00:00Z", qty(3, "mmol/L")),
+    lab("err", "2093-3", "2024-04-08T10:00:00Z", { ...qty(999, "mg/dL"), status: "entered-in-error" }),
+  ]);
+  const byCode = Object.fromEntries(labs.map((t) => [t.code, t]));
+  const adult = { birthDate: "1958-06-04", gender: "female" };
+  const latestFlag = (code: string, patient = adult) => {
+    const t = byCode[code];
+    return flagLab(t, t.results[t.results.length - 1], patient);
+  };
+
+  it("asks for the laboratory category for one patient", () => {
+    expect(labsSearchPath("p1")).toBe("Observation?subject=Patient/p1&category=laboratory&_count=500");
+  });
+
+  it("groups results per test, oldest first, in panel order", () => {
+    expect(labs.map((t) => t.code)).toEqual(["18262-6", "4548-4", "718-7", "630-4", "80382-5", "94531-1", "99999-9"]);
+    expect(byCode["18262-6"].results.map((r) => r.value)).toEqual([182.4, 118.6]);
+    expect(byCode["18262-6"].name).toBe("LDL cholesterol");
+    expect(byCode["99999-9"]).toMatchObject({ name: "LOINC 99999-9", panel: "other" });
+    expect(byCode["2093-3"]).toBeUndefined();
+  });
+
+  it("reads coded and free-text results, without SNOMED qualifiers", () => {
+    expect(byCode["80382-5"].results[0].text).toBe("Not detected");
+    expect(byCode["630-4"].results[0].text).toContain("Escherichia coli");
+  });
+
+  it("flags against typical adult ranges, sex-specific where they differ", () => {
+    expect(latestFlag("18262-6")).toBeNull();
+    const old = byCode["18262-6"].results[0];
+    expect(flagLab(byCode["18262-6"], old, adult)).toEqual({ level: "warning", label: "High" });
+    expect(latestFlag("4548-4")).toEqual({ level: "warning", label: "Prediabetes range" });
+    // Hemoglobin 12.4 is normal for a woman, low for a man.
+    expect(latestFlag("718-7")).toBeNull();
+    expect(latestFlag("718-7", { ...adult, gender: "male" })).toEqual({ level: "warning", label: "Low" });
+    expect(latestFlag("99999-9")).toBeNull();
+  });
+
+  it("flags detected infections at any age, numeric results only for adults", () => {
+    expect(latestFlag("94531-1")).toEqual({ level: "warning", label: "Detected" });
+    expect(latestFlag("80382-5")).toBeNull();
+    const child = { birthDate: "2017-10-06", gender: "male" };
+    expect(latestFlag("94531-1", child)).toEqual({ level: "warning", label: "Detected" });
+    expect(latestFlag("4548-4", child)).toBeNull();
+    expect(countFlaggedLabs(labs, adult)).toBe(2);
+  });
+
+  it("prefers the server's own reference range and interpretation", () => {
+    const [t] = parseLabs([
+      lab("x", "2093-3", "2025-01-01T00:00:00Z", {
+        ...qty(210, "mg/dL"),
+        referenceRange: [{ low: { value: 100 }, high: { value: 220 } }],
+      }),
+    ]);
+    expect(flagLab(t, t.results[0], adult)).toBeNull();
+    expect(referenceRange(t.code, "female", t.results[0])).toEqual([100, 220]);
+    const [u] = parseLabs([lab("y", "2093-3", "2025-01-01T00:00:00Z", { ...qty(150, "mg/dL"), interpretation: [{ coding: [{ code: "HH" }] }] })]);
+    expect(flagLab(u, u.results[0], adult)).toEqual({ level: "critical", label: "Critically high" });
+  });
+
+  it("formats ranges, values and units for display", () => {
+    expect(formatRange([70, 99], 0)).toBe("70–99");
+    expect(formatRange([null, 200], 0)).toBe("< 200");
+    expect(formatRange([40, null], 0)).toBe("≥ 40");
+    expect(formatLabValue(4.56789)).toBe("4.57");
+    expect(formatLabValue(303.65)).toBe("304");
+    expect(displayUnit("10*3/uL")).toBe("×10³/µL");
   });
 });

@@ -29,6 +29,31 @@ test.describe.serial("patient management", () => {
     await shot(page, "01-list");
   });
 
+  test("filters by gender and age on the server, kept in the URL", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.locator("table tbody tr").first()).toBeVisible();
+    const request = page.waitForRequest((r) => r.url().includes("/api/fhir/Patient?") && r.url().includes("gender=female"));
+    await page.getByRole("radio", { name: "Female" }).click();
+    expect((await request).url()).toContain("gender=female");
+    await expect(page).toHaveURL(/gender=female/);
+    await expect(page.getByText(/patients? match(es)? Female/)).toBeVisible();
+    for (const cell of await page.locator("table tbody tr td:nth-child(2)").allInnerTexts()) expect(cell).toBe("Female");
+
+    // Livia Cartwright (born 1958) is 65+, so she drops out of 40-64 and is back under 65+.
+    await page.getByRole("radio", { name: "40–64" }).click();
+    await expect(page).toHaveURL(/age=40-64/);
+    await expect(page.locator("table")).not.toContainText("Cartwright");
+    await page.getByRole("radio", { name: "65+" }).click();
+    await expect(page.locator("table tbody tr", { hasText: "Cartwright" })).toBeVisible();
+    await shot(page, "01b-filters");
+
+    // Filters survive a reload; Clear filters resets them.
+    await page.reload();
+    await expect(page.getByRole("radio", { name: "65+" })).toHaveAttribute("aria-checked", "true");
+    await page.getByRole("button", { name: "Clear filters" }).click();
+    await expect(page).not.toHaveURL(/gender=|age=/);
+  });
+
   test("validates the create form", async ({ page }) => {
     await page.goto("/");
     await page.getByRole("button", { name: "New patient" }).click();

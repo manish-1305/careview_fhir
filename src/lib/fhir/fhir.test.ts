@@ -2,7 +2,7 @@ import type { Bundle } from "fhir/r4";
 import { describe, expect, it } from "vitest";
 import { describeError, outcomeMessages } from "./client";
 import { getFhirConfig } from "./config";
-import { patientSearchPath } from "./patients";
+import { ageBandParams, patientSearchPath } from "./patients";
 import { buildUpstreamUrl, isSafeSegment, rewriteBundleUrls, toProxyUrl } from "./proxy-utils";
 
 const BASE = "https://fhir.example.com/fhir/TENANT";
@@ -62,6 +62,26 @@ describe("search path", () => {
   it("uses the FHIR name parameter for partial search", () => {
     expect(patientSearchPath("  joh ")).toBe("Patient?_count=20&_sort=-_lastUpdated&_total=accurate&_elements=name%2Cgender%2CbirthDate%2Cidentifier&name=joh");
     expect(patientSearchPath("")).toBe("Patient?_count=20&_sort=-_lastUpdated&_total=accurate&_elements=name%2Cgender%2CbirthDate%2Cidentifier");
+  });
+
+  it("sends gender and age-band filters to the server", () => {
+    const now = new Date("2026-11-29T12:00:00Z");
+    const base = "Patient?_count=20&_sort=-_lastUpdated&_total=accurate&_elements=name%2Cgender%2CbirthDate%2Cidentifier";
+    expect(patientSearchPath("", { gender: "female" }, now)).toBe(`${base}&gender=female`);
+    expect(patientSearchPath("", { gender: "all", age: "any" }, now)).toBe(base);
+    // Aged 18-39: born on/before 2008-11-29 and after 1986-11-29.
+    expect(patientSearchPath("liv", { gender: "male", age: "18-39" }, now)).toBe(
+      `${base}&name=liv&gender=male&birthdate=le2008-11-29&birthdate=gt1986-11-29`,
+    );
+    expect(patientSearchPath("", { age: "under18" }, now)).toBe(`${base}&birthdate=gt2008-11-29`);
+    expect(patientSearchPath("", { age: "65plus" }, now)).toBe(`${base}&birthdate=le1961-11-29`);
+  });
+
+  it("age bands match ages exactly at the boundaries", () => {
+    const now = new Date("2026-11-29T12:00:00Z");
+    // Someone born 1986-11-29 turns 40 today: in 40-64, not 18-39.
+    expect(ageBandParams("40-64", now)).toEqual(["le1986-11-29", "gt1961-11-29"]);
+    expect(ageBandParams("any", now)).toEqual([]);
   });
 });
 

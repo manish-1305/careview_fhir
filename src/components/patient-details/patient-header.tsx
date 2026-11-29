@@ -3,11 +3,12 @@
 import Link from "next/link";
 import type { Patient } from "fhir/r4";
 import type { UseQueryResult } from "@tanstack/react-query";
-import { ArrowLeft, CalendarClock, Loader2, Pencil, Pill, Printer, Stethoscope, TriangleAlert } from "lucide-react";
+import { ArrowLeft, CalendarClock, FlaskConical, Loader2, Pencil, Pill, Printer, Stethoscope, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { ConditionItem } from "@/lib/clinical/conditions";
 import type { MedicationGroup } from "@/lib/clinical/medications";
 import { readingDate } from "@/lib/clinical/format-vitals";
+import { countFlaggedLabs, type LabTest } from "@/lib/clinical/labs";
 import { flagReading, groupVisits, type VitalReading } from "@/lib/clinical/vitals";
 import {
   displayGender,
@@ -23,10 +24,11 @@ interface PatientHeaderProps {
   conditions: UseQueryResult<{ conditions: ConditionItem[] }>;
   medications: UseQueryResult<{ medications: MedicationGroup[] }>;
   vitals: UseQueryResult<{ readings: VitalReading[] }>;
+  labs: UseQueryResult<{ tests: LabTest[] }>;
   onEdit: () => void;
 }
 
-export function PatientHeader({ patient, conditions, medications, vitals, onEdit }: PatientHeaderProps) {
+export function PatientHeader({ patient, conditions, medications, vitals, labs, onEdit }: PatientHeaderProps) {
   const name = displayName(patient);
   const born = formatFhirDate(patient.birthDate);
   const age = formatAgeLong(patient.birthDate);
@@ -38,6 +40,7 @@ export function PatientHeader({ patient, conditions, medications, vitals, onEdit
   const flagsAtLastVisit = lastVisit
     ? Object.values(lastVisit.readings).filter((r) => r && flagReading(r, patient.birthDate)).length
     : 0;
+  const flaggedLabs = labs.data ? countFlaggedLabs(labs.data.tests, patient) : 0;
 
   return (
     <div className="flex flex-col gap-4">
@@ -118,6 +121,14 @@ export function PatientHeader({ patient, conditions, medications, vitals, onEdit
               loading={false}
               text={`${flagsAtLastVisit} ${flagsAtLastVisit === 1 ? "vital" : "vitals"} outside typical range at last visit`}
               href="#vitals"
+            />
+          )}
+          {flaggedLabs > 0 && (
+            <SummaryChip
+              icon={<FlaskConical className="size-3.5 text-status-serious" />}
+              loading={false}
+              text={`${flaggedLabs} lab ${flaggedLabs === 1 ? "result" : "results"} outside typical range`}
+              href="#labs"
             />
           )}
         </ul>
