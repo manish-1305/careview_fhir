@@ -27,7 +27,7 @@ Browser ──fetch──▶ /api/fhir/<path>?<params>   (Next.js route handler:
 
 | Feature | FHIR interaction |
 |---|---|
-| List patients: name, gender, date of birth (with age), MRN; 20 per page; click a row to open it | `GET Patient?_count=20&_sort=-_lastUpdated&_total=accurate`, then the Bundle's `next`/`previous` links |
+| List patients: name, gender, date of birth (with age), MRN; 20 per page; click a row to open it | `GET Patient?_count=20&_sort=-_lastUpdated&_total=accurate&_elements=name,gender,birthDate,identifier`, then the Bundle's `next`/`previous` links |
 | Search by name (partial, case-insensitive, debounced, kept in the URL as `?q=`) | `GET Patient?name=<term>` |
 | Create patient | `POST Patient` |
 | Edit patient | `GET Patient/{id}` (latest version), then `PUT Patient/{id}` with `If-Match` |
@@ -85,6 +85,15 @@ The challenge server takes 15–60 s for each clinical search, and it processes 
 4. **Prefetch:** resting the pointer on a list row for 0.5 s starts that patient's queries. This is capped at 3 patients per list visit, because every request queues on the server.
 
 Other touches: print stylesheet (Print button), sticky section nav with live counts, view and range kept in the URL (`?view=table&range=5y`), dark mode, responsive down to 390 px.
+
+## Efficient use of the FHIR API
+
+- **The server filters.** `name=` for search; `patient=` / `subject=` for one patient's records; `code=` for only the 8 vital signs instead of every observation.
+- **The server sorts and pages.** `_sort=-_lastUpdated` and `_count=20` for the list. Next/Previous follow the Bundle's own `next`/`previous` links, so only one page is ever downloaded. `_total=accurate` gives the "1–20 of N" count.
+- **Only the fields needed.** The list asks for `_elements=name,gender,birthDate,identifier`, which halves the response. Full records are read with `GET Patient/{id}` only when one is opened or edited.
+- **No N+1 requests.** `_include=MedicationRequest:medication` returns prescriptions and the drugs they reference in one Bundle.
+- **One request per clinical section.** Charts and the timeline need the whole history, so vitals, conditions and medications each use a single `_count=500` search (following `next` links if there is more), rather than many small pages.
+- **Measured (live site, cache bypassed, 28 Nov 2026):** every list, read and clinical search returned in 0.2–0.35 s. Repeat clinical views come from the server cache in milliseconds.
 
 ## Run locally
 

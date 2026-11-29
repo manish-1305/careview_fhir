@@ -3,17 +3,25 @@ import { fhirFetch } from "./client";
 
 export const PAGE_SIZE = 20;
 
+/** Fields the patient list displays: name, gender, date of birth, MRN. */
+const LIST_ELEMENTS = "name,gender,birthDate,identifier";
+
 /**
  * First page of the patient list. Newest first, so a patient you just created or
  * edited shows up at the top. `name` is FHIR's standard string search: a
  * case-insensitive "starts with" match on any part of any name (given, family,
  * prefix...), so "joh" finds John and Johnson.
+ *
+ * `_elements` asks the server for only the fields the list shows (id is always
+ * returned), which halves the response. The edit form and the patient page
+ * read the full record with GET Patient/{id}, so nothing is lost.
  */
 export function patientSearchPath(name: string, count = PAGE_SIZE): string {
   const params = new URLSearchParams({
     _count: String(count),
     _sort: "-_lastUpdated",
     _total: "accurate",
+    _elements: LIST_ELEMENTS,
   });
   const term = name.trim();
   if (term) params.set("name", term);

@@ -60,8 +60,8 @@ describe("config", () => {
 
 describe("search path", () => {
   it("uses the FHIR name parameter for partial search", () => {
-    expect(patientSearchPath("  joh ")).toBe("Patient?_count=20&_sort=-_lastUpdated&_total=accurate&name=joh");
-    expect(patientSearchPath("")).toBe("Patient?_count=20&_sort=-_lastUpdated&_total=accurate");
+    expect(patientSearchPath("  joh ")).toBe("Patient?_count=20&_sort=-_lastUpdated&_total=accurate&_elements=name%2Cgender%2CbirthDate%2Cidentifier&name=joh");
+    expect(patientSearchPath("")).toBe("Patient?_count=20&_sort=-_lastUpdated&_total=accurate&_elements=name%2Cgender%2CbirthDate%2Cidentifier");
   });
 });
 
