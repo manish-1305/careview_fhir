@@ -50,6 +50,8 @@ interface PageState {
 
 interface LoadResult {
   key: string;
+  /** The search + filters this result answers (JSON of [query, gender, age]). */
+  search: string;
   bundle?: Bundle<Patient>;
   error?: string;
 }
@@ -108,12 +110,12 @@ export function PatientsView() {
   useEffect(() => {
     const controller = new AbortController();
     searchPatients(requestUrl, controller.signal)
-      .then((bundle) => setResult({ key: requestKey, bundle }))
+      .then((bundle) => setResult({ key: requestKey, search: searchKey, bundle }))
       .catch((error) => {
-        if (!isAbortError(error)) setResult({ key: requestKey, error: errorMessage(error) });
+        if (!isAbortError(error)) setResult({ key: requestKey, search: searchKey, error: errorMessage(error) });
       });
     return () => controller.abort();
-  }, [requestUrl, requestKey]);
+  }, [requestUrl, requestKey, searchKey]);
 
   const loading = result?.key !== requestKey;
   const slow = useSlowFlag(loading, requestKey);
@@ -145,10 +147,13 @@ export function PatientsView() {
     clearFilters();
     clearSearch();
   };
+  // Describe the search the shown results belong to, not the one still loading,
+  // so the count and the words always match ("6 patients match Female").
+  const [shownQuery, shownGender, shownAge] = result ? (JSON.parse(result.search) as [string, string, string]) : [query, gender, age];
   const matchParts = [
-    query && `“${query}”`,
-    gender !== "all" && GENDER_FILTERS.find((g) => g.id === gender)?.label,
-    age !== "any" && `age ${AGE_BANDS.find((b) => b.id === age)?.label}`,
+    shownQuery && `“${shownQuery}”`,
+    shownGender !== "all" && GENDER_FILTERS.find((g) => g.id === shownGender)?.label,
+    shownAge !== "any" && `age ${AGE_BANDS.find((b) => b.id === shownAge)?.label}`,
   ].filter(Boolean);
 
   const onSaved = (patient: Patient, mode: FormTarget["mode"]) => {

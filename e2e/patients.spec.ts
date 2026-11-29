@@ -37,7 +37,9 @@ test.describe.serial("patient management", () => {
     expect((await request).url()).toContain("gender=female");
     await expect(page).toHaveURL(/gender=female/);
     await expect(page.getByText(/patients? match(es)? Female/)).toBeVisible();
-    for (const cell of await page.locator("table tbody tr td:nth-child(2)").allInnerTexts()) expect(cell).toBe("Female");
+    // Every row is female once the filtered page has arrived (auto-retries while it loads).
+    await expect(page.locator("table tbody tr td:nth-child(2)").filter({ hasNotText: "Female" })).toHaveCount(0);
+    await expect(page.locator("table tbody tr").first()).toBeVisible();
 
     // Livia Cartwright (born 1958) is 65+, so she drops out of 40-64 and is back under 65+.
     await page.getByRole("radio", { name: "40–64" }).click();
