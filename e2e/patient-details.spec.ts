@@ -12,7 +12,7 @@ const SHOTS = process.env.SCREENSHOT_DIR;
 test.describe.configure({ timeout: 420_000 });
 
 test("opens from the list and shows demographics, vitals, conditions, medications", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/patients");
   const row = page.locator("table tbody tr", { hasText: "Cartwright" });
   await expect(row).toBeVisible({ timeout: 120_000 });
   await row.locator("td").nth(2).click(); // the row itself, not the name link

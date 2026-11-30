@@ -38,7 +38,7 @@ export function PatientHeader({ patient, conditions, medications, vitals, onEdit
 
   return (
     <div className="flex flex-col gap-4">
-      <Link href="/" className="no-print inline-flex w-fit items-center gap-1.5 rounded-md text-sm text-muted hover:text-text">
+      <Link href="/patients" className="no-print inline-flex w-fit items-center gap-1.5 rounded-md text-sm text-muted hover:text-text">
         <ArrowLeft className="size-4" aria-hidden />
         All patients
       </Link>

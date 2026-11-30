@@ -20,7 +20,7 @@ test.describe.serial("patient management", () => {
   });
 
   test("lists patients from the FHIR server", async ({ page }) => {
-    await page.goto("/");
+    await page.goto("/patients");
     await expect(page.getByRole("heading", { name: "Patients" })).toBeVisible();
     await expect(page.getByText(/\d+ patients? on the FHIR server/)).toBeVisible();
     const rows = page.locator("table tbody tr");
@@ -30,7 +30,7 @@ test.describe.serial("patient management", () => {
   });
 
   test("filters by gender and age on the server, kept in the URL", async ({ page }) => {
-    await page.goto("/");
+    await page.goto("/patients");
     await expect(page.locator("table tbody tr").first()).toBeVisible();
     const request = page.waitForRequest((r) => r.url().includes("/api/fhir/Patient?") && r.url().includes("gender=female"));
     await page.getByRole("radio", { name: "Female" }).click();
@@ -57,7 +57,7 @@ test.describe.serial("patient management", () => {
   });
 
   test("validates the create form", async ({ page }) => {
-    await page.goto("/");
+    await page.goto("/patients");
     await page.getByRole("button", { name: "New patient" }).click();
     const dialog = page.getByRole("dialog");
     await expect(dialog.getByRole("heading", { name: "New patient" })).toBeVisible();
@@ -80,7 +80,7 @@ test.describe.serial("patient management", () => {
   });
 
   test("creates, searches and edits a patient", async ({ page }) => {
-    await page.goto("/");
+    await page.goto("/patients");
     await expect(page.locator("table tbody tr").first()).toBeVisible();
 
     // Create
@@ -163,7 +163,7 @@ test.describe.serial("patient management", () => {
         }),
       });
     });
-    await page.goto("/");
+    await page.goto("/patients");
     await expect(page.getByText("Could not load patients")).toBeVisible();
     await expect(page.getByText("The FHIR server had a problem (500): Database unavailable")).toBeVisible();
     await shot(page, "06-error");
@@ -175,7 +175,7 @@ test.describe.serial("patient management", () => {
 
   test("works on a phone-sized screen", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto("/");
+    await page.goto("/patients");
     await expect(page.locator("ul li").first()).toBeVisible();
     const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
     expect(scrollWidth).toBeLessThanOrEqual(390);

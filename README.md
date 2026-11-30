@@ -6,9 +6,9 @@
 
 **What CareView does:** every patient opens with a **Before this visit** summary that answers those three questions, each line linked to the evidence below: vital-sign charts, lab results with trends, conditions, medications and a clinical timeline. Everything is read live from a FHIR R4 server, with no local or mock data.
 
-Built for the [Medblocks FHIR App Challenge](https://medblocks.com/training/courses/fhir-app-challenge). Live at https://careview-fhir.vercel.app.
+Built for the [Medblocks FHIR App Challenge](https://medblocks.com/training/courses/fhir-app-challenge). Live at https://careview-fhir.vercel.app: a short landing page explains the app, and **Open the app** goes to the patient list at `/patients`.
 
-- **Week 1:** list, search, filter (gender, age), create and edit patients.
+- **Week 1:** list (`/patients`), search, filter (gender, age), create and edit patients.
 - **Week 2:** patient details page at `/patient/[id]`.
 - **Beyond the brief:** the Before this visit summary; lab results with trends and flags; a clinical timeline; metric/US units.
 
@@ -144,7 +144,8 @@ It creates one clearly named test patient and deletes it afterwards. Set `E2E_BA
 
 ```
 src/app/api/fhir/[[...path]]/route.ts   FHIR proxy (+ cache routing)
-src/app/page.tsx                        patient list
+src/app/page.tsx                        landing page (features, screenshots of the real app)
+src/app/patients/page.tsx               patient list
 src/app/patient/[id]/page.tsx           patient details
 src/components/patients/                list, form, form dialog
 src/components/patient-details/         header, Before this visit card, vitals (tiles, charts, flowsheet), labs, conditions, medications, timeline

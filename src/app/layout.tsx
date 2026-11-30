@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import Link from "next/link";
-import { Activity } from "lucide-react";
+import { Activity, Users } from "lucide-react";
 import { AboutButton } from "@/components/about-dialog";
 import { AUTHOR } from "@/lib/site";
 import { Providers } from "@/components/providers";
@@ -11,7 +11,7 @@ const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "CareView · Patients",
+  title: "CareView · Pre-visit patient review",
   description: "Pre-visit patient review for family doctors: what needs attention and what changed since the last check-up, read live from a FHIR R4 server.",
 };
 
@@ -29,7 +29,16 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
                 CareView
               </Link>
               <span className="hidden text-sm text-subtle sm:inline">Pre-visit patient review</span>
-              <AboutButton />
+              <nav aria-label="Main" className="ml-auto flex items-center gap-1">
+                <Link
+                  href="/patients"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-muted transition-colors hover:bg-surface-2 hover:text-text"
+                >
+                  <Users className="size-4" aria-hidden />
+                  Patients
+                </Link>
+                <AboutButton />
+              </nav>
             </div>
           </header>
           <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 sm:py-8">{children}</main>

@@ -14,7 +14,7 @@ export function AboutButton() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="ml-auto inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-muted transition-colors hover:bg-surface-2 hover:text-text"
+        className="inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-muted transition-colors hover:bg-surface-2 hover:text-text"
         aria-haspopup="dialog"
       >
         <Info className="size-4" aria-hidden />
