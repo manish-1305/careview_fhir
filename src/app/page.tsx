@@ -111,21 +111,13 @@ export default function LandingPage() {
             and opens with one card: what is out of range, what has changed since the last check-up, and what is
             ongoing.
           </p>
-          <div className="flex flex-wrap gap-3">
-            <Link
-              href="/patients"
-              className="inline-flex h-11 items-center gap-2 rounded-lg bg-accent px-5 text-sm font-medium text-on-accent shadow-card transition-colors hover:bg-accent-hover"
-            >
-              Open the app
-              <ArrowRight className="size-4" aria-hidden />
-            </Link>
-            <Link
-              href={`/patient/${DEMO_PATIENT_ID}`}
-              className="inline-flex h-11 items-center gap-2 rounded-lg border border-border-strong bg-surface px-5 text-sm font-medium shadow-card transition-colors hover:bg-surface-2"
-            >
-              See an example patient
-            </Link>
-          </div>
+          <Link
+            href="/patients"
+            className="inline-flex h-11 w-fit items-center gap-2 rounded-lg bg-accent px-5 text-sm font-medium text-on-accent shadow-card transition-colors hover:bg-accent-hover"
+          >
+            Open the app
+            <ArrowRight className="size-4" aria-hidden />
+          </Link>
           <p className="text-xs text-subtle">All patients are synthetic (Synthea). No real health data.</p>
         </div>
 
@@ -224,7 +216,7 @@ export default function LandingPage() {
       <section className="flex flex-col items-start gap-4 rounded-2xl border border-border bg-surface p-6 shadow-card sm:flex-row sm:items-center sm:justify-between sm:p-8">
         <div>
           <h2 className="text-xl font-semibold tracking-tight">Try it with a real FHIR record</h2>
-          <p className="mt-1 text-sm text-muted">Open the patient list, or go straight to the example patient.</p>
+          <p className="mt-1 text-sm text-muted">Open the patient list, or go straight to a sample review.</p>
         </div>
         <div className="flex flex-wrap gap-3">
           <Link
@@ -238,7 +230,7 @@ export default function LandingPage() {
             href={`/patient/${DEMO_PATIENT_ID}`}
             className="inline-flex h-11 items-center gap-2 rounded-lg border border-border-strong bg-surface px-5 text-sm font-medium transition-colors hover:bg-surface-2"
           >
-            See an example patient
+            See a sample review
           </Link>
         </div>
       </section>

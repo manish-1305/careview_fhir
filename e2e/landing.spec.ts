@@ -15,10 +15,10 @@ test("landing page explains the app and opens it in one click", async ({ page })
   await expect(page.getByRole("heading", { name: "Patients" })).toBeVisible();
   await expect(page.locator("table tbody tr").first()).toBeVisible({ timeout: 120_000 });
 
-  // The logo returns to the landing page; "See an example patient" opens the demo record.
+  // The logo returns to the landing page; "See a sample review" opens the demo record.
   await page.getByRole("link", { name: "CareView" }).click();
   await expect(page).toHaveURL(/\/$/);
-  await page.getByRole("link", { name: "See an example patient" }).first().click();
+  await page.getByRole("link", { name: "See a sample review" }).first().click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Livia Argentina Cartwright");
   await expect(page.getByRole("region", { name: "Before this visit" })).toBeVisible();
 
