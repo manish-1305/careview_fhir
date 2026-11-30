@@ -9,9 +9,9 @@ import {
   HeartPulse,
   Lock,
   Pill,
+  Plug,
+  RefreshCw,
   Search,
-  ServerCog,
-  ShieldCheck,
   Stethoscope,
   UserPen,
   Zap,
@@ -73,24 +73,24 @@ const FEATURES = [
 
 const FHIR_POINTS = [
   {
-    icon: ServerCog,
-    title: "Live FHIR R4, no mock data",
-    text: "Patient, Observation, Condition, MedicationRequest and Medication, read and written on a HAPI FHIR server.",
+    icon: Plug,
+    title: "Speaks the standard",
+    text: "Uses FHIR R4, the standard modern health record systems use to share patients, results, problems and prescriptions.",
+  },
+  {
+    icon: RefreshCw,
+    title: "Live from the source",
+    text: "Reads the record straight from the FHIR server, with no separate database to keep in sync.",
   },
   {
     icon: Zap,
-    title: "Lean, fast calls",
-    text: "The server filters, sorts and pages; the list asks only for the fields it shows; each call returns in about 0.3 s.",
+    title: "Quick to open",
+    text: "Patient pages open in about a second, and each section appears as soon as its data arrives.",
   },
   {
     icon: Lock,
-    title: "Token stays on the server",
-    text: "Every request goes through the app's own proxy, which adds the credentials. The browser never sees them.",
-  },
-  {
-    icon: ShieldCheck,
-    title: "Tested against the real server",
-    text: "75 unit tests and 10 end-to-end browser tests, run against the live FHIR server.",
+    title: "Private by design",
+    text: "Access keys stay on the server and never reach the browser. The demo uses synthetic patients only.",
   },
 ];
 
@@ -206,7 +206,7 @@ export default function LandingPage() {
 
       {/* FHIR */}
       <section aria-labelledby="fhir-title" className="flex flex-col gap-6">
-        <SectionHeading id="fhir-title" eyebrow="Under the hood" title="Built on standard FHIR R4" />
+        <SectionHeading id="fhir-title" eyebrow="Built on FHIR" title="Works with the standard health records already use" />
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {FHIR_POINTS.map(({ icon: Icon, title, text }) => (
             <li key={title} className="flex flex-col gap-2">
