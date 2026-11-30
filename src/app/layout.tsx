@@ -22,13 +22,14 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <Providers>
           <header className="sticky top-0 z-20 border-b border-border bg-surface/90 backdrop-blur">
             <div className="mx-auto flex h-14 max-w-6xl items-center gap-3 px-4 sm:px-6">
-              <Link href="/" className="flex items-center gap-2 rounded-md font-semibold tracking-tight">
-                <span className="grid size-8 place-items-center rounded-lg bg-accent text-on-accent">
-                  <Activity className="size-4" aria-hidden />
+              <Link href="/" className="flex items-center gap-2.5 rounded-md">
+                <span className="grid size-8 place-items-center rounded-[9px] bg-linear-to-br from-accent to-accent-hover text-on-accent shadow-card ring-1 ring-white/15 ring-inset">
+                  <Activity className="size-[18px]" strokeWidth={2.25} aria-hidden />
                 </span>
-                CareView
+                <span className="text-[15px] font-semibold tracking-tight">CareView</span>
               </Link>
-              <span className="hidden text-sm text-subtle sm:inline">Pre-visit patient review</span>
+              <span aria-hidden className="hidden h-5 w-px bg-border-strong sm:block" />
+              <span className="hidden text-sm text-muted sm:inline">Pre-visit patient review</span>
               <nav aria-label="Main" className="ml-auto flex items-center gap-1">
                 <Link
                   href="/patients"
