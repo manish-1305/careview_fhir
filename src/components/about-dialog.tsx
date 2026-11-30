@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Info } from "lucide-react";
 import { Dialog } from "@/components/ui/dialog";
-import { AUTHOR, CHALLENGE_URL, REPO_URL } from "@/lib/site";
+import { AUTHOR, CHALLENGE_URL } from "@/lib/site";
 
 /** Header button that opens a short "what is this app" dialog. */
 export function AboutButton() {
@@ -59,12 +59,6 @@ export function AboutButton() {
             </dd>
             <dt className="text-muted">Built with</dt>
             <dd>Next.js, React, TypeScript, Tailwind CSS, TanStack Query, Recharts</dd>
-            <dt className="text-muted">Source</dt>
-            <dd>
-              <a href={REPO_URL} target="_blank" rel="noreferrer" className="text-accent underline-offset-2 hover:underline">
-                github.com/manish-1305/careview_fhir
-              </a>
-            </dd>
           </dl>
         </div>
       </Dialog>

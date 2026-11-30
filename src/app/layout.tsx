@@ -3,7 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import Link from "next/link";
 import { Activity } from "lucide-react";
 import { AboutButton } from "@/components/about-dialog";
-import { AUTHOR, REPO_URL } from "@/lib/site";
+import { AUTHOR } from "@/lib/site";
 import { Providers } from "@/components/providers";
 import "./globals.css";
 
@@ -39,12 +39,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
                 Built by <span className="font-medium text-muted">{AUTHOR}</span> for the Medblocks FHIR App
                 Challenge
               </p>
-              <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                <span>Live data from a FHIR R4 server · synthetic patients</span>
-                <a href={REPO_URL} target="_blank" rel="noreferrer" className="text-muted underline-offset-2 hover:text-text hover:underline">
-                  Source on GitHub
-                </a>
-              </p>
+              <p>Live data from a FHIR R4 server · synthetic patients</p>
             </div>
           </footer>
         </Providers>
